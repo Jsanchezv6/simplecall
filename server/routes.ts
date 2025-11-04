@@ -28,6 +28,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             currentRoomId = message.roomId;
             currentUserId = message.userId;
 
+            if (!currentRoomId || !currentUserId) {
+              console.error('Missing roomId or userId in join-room message');
+              break;
+            }
+
             // Create room if it doesn't exist
             if (!rooms.has(currentRoomId)) {
               rooms.set(currentRoomId, {
