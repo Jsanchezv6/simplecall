@@ -1,18 +1,26 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+// WebRTC Signaling Messages
+export const webrtcMessageSchema = z.object({
+  type: z.enum(["offer", "answer", "ice-candidate", "join-room", "user-joined", "user-left", "room-created"]),
+  roomId: z.string(),
+  userId: z.string().optional(),
+  offer: z.any().optional(),
+  answer: z.any().optional(),
+  candidate: z.any().optional(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
-});
+export type WebRTCMessage = z.infer<typeof webrtcMessageSchema>;
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+// Room and Participant Types
+export interface Room {
+  id: string;
+  participants: Set<string>;
+  createdAt: Date;
+}
+
+export interface Participant {
+  id: string;
+  roomId: string;
+  ws?: any;
+}
