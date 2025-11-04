@@ -77,59 +77,72 @@ export default function RoomPage() {
   const connectWebSocket = () => {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${protocol}//${window.location.host}/ws`;
+    console.log("🔌 Connecting to WebSocket:", wsUrl);
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
     ws.onopen = () => {
-      ws.send(JSON.stringify({
+      console.log("✅ WebSocket connected");
+      const joinMessage = {
         type: "join-room",
         roomId,
         userId: userIdRef.current,
-      }));
+      };
+      console.log("📤 Sending join-room:", joinMessage);
+      ws.send(JSON.stringify(joinMessage));
     };
 
     ws.onmessage = async (event) => {
       const message = JSON.parse(event.data);
+      console.log("📥 Received message:", message);
       await handleSignalingMessage(message);
     };
 
     ws.onerror = (error) => {
-      console.error("WebSocket error:", error);
+      console.error("❌ WebSocket error:", error);
       setConnectionStatus("failed");
     };
 
     ws.onclose = () => {
+      console.log("🔌 WebSocket closed");
       setConnectionStatus("disconnected");
     };
   };
 
   const handleSignalingMessage = async (message: any) => {
+    console.log("🎯 Handling signaling message type:", message.type);
     switch (message.type) {
       case "user-joined":
+        console.log("👤 User joined:", message.userId, "My ID:", userIdRef.current);
         if (message.userId !== userIdRef.current) {
+          console.log("🤝 Creating offer for new user");
           await createOffer();
         }
         break;
 
       case "offer":
+        console.log("📨 Received offer from:", message.userId);
         if (message.userId !== userIdRef.current) {
           await handleOffer(message.offer);
         }
         break;
 
       case "answer":
+        console.log("📨 Received answer from:", message.userId);
         if (message.userId !== userIdRef.current) {
           await handleAnswer(message.answer);
         }
         break;
 
       case "ice-candidate":
+        console.log("🧊 Received ICE candidate from:", message.userId);
         if (message.userId !== userIdRef.current && message.candidate) {
           await handleIceCandidate(message.candidate);
         }
         break;
 
       case "user-left":
+        console.log("👋 User left:", message.userId);
         setRemoteConnected(false);
         if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = null;
@@ -139,6 +152,7 @@ export default function RoomPage() {
   };
 
   const createPeerConnection = () => {
+    console.log("🔗 Creating new peer connection");
     const pc = new RTCPeerConnection({
       iceServers: [
         { urls: "stun:stun.l.google.com:19302" },
@@ -147,33 +161,45 @@ export default function RoomPage() {
     });
 
     if (localStreamRef.current) {
+      console.log("📹 Adding local tracks to peer connection");
       localStreamRef.current.getTracks().forEach((track) => {
+        console.log("➕ Adding track:", track.kind, track.enabled);
         pc.addTrack(track, localStreamRef.current!);
       });
     }
 
     pc.onicecandidate = (event) => {
-      if (event.candidate && wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({
-          type: "ice-candidate",
-          roomId,
-          userId: userIdRef.current,
-          candidate: event.candidate,
-        }));
+      if (event.candidate) {
+        console.log("🧊 Generated ICE candidate:", event.candidate.candidate);
+        if (wsRef.current?.readyState === WebSocket.OPEN) {
+          wsRef.current.send(JSON.stringify({
+            type: "ice-candidate",
+            roomId,
+            userId: userIdRef.current,
+            candidate: event.candidate,
+          }));
+        }
+      } else {
+        console.log("🧊 ICE gathering complete");
       }
     };
 
     pc.ontrack = (event) => {
+      console.log("📹 Received remote track:", event.track.kind, event.streams.length);
       if (remoteVideoRef.current && event.streams[0]) {
+        console.log("✅ Setting remote video stream");
         remoteVideoRef.current.srcObject = event.streams[0];
         setRemoteConnected(true);
       }
     };
 
     pc.onconnectionstatechange = () => {
+      console.log("🔗 Connection state changed:", pc.connectionState);
       if (pc.connectionState === "connected") {
+        console.log("✅ Peer connection established!");
         setRemoteConnected(true);
       } else if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
+        console.log("❌ Peer connection failed or disconnected");
         setRemoteConnected(false);
       }
     };
@@ -183,15 +209,18 @@ export default function RoomPage() {
   };
 
   const createOffer = async () => {
+    console.log("📤 Creating offer...");
     if (!peerConnectionRef.current) {
       createPeerConnection();
     }
     
     const pc = peerConnectionRef.current!;
     const offer = await pc.createOffer();
+    console.log("📝 Offer created, setting local description");
     await pc.setLocalDescription(offer);
 
     if (wsRef.current?.readyState === WebSocket.OPEN) {
+      console.log("📤 Sending offer via WebSocket");
       wsRef.current.send(JSON.stringify({
         type: "offer",
         roomId,
@@ -202,16 +231,21 @@ export default function RoomPage() {
   };
 
   const handleOffer = async (offer: RTCSessionDescriptionInit) => {
+    console.log("📥 Handling received offer");
     if (!peerConnectionRef.current) {
       createPeerConnection();
     }
     
     const pc = peerConnectionRef.current!;
+    console.log("📝 Setting remote description from offer");
     await pc.setRemoteDescription(new RTCSessionDescription(offer));
+    console.log("📤 Creating answer");
     const answer = await pc.createAnswer();
+    console.log("📝 Setting local description from answer");
     await pc.setLocalDescription(answer);
 
     if (wsRef.current?.readyState === WebSocket.OPEN) {
+      console.log("📤 Sending answer via WebSocket");
       wsRef.current.send(JSON.stringify({
         type: "answer",
         roomId,
