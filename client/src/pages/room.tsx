@@ -183,7 +183,11 @@ export default function RoomPage() {
   };
 
   const createOffer = async () => {
-    const pc = createPeerConnection();
+    if (!peerConnectionRef.current) {
+      createPeerConnection();
+    }
+    
+    const pc = peerConnectionRef.current!;
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
 
@@ -198,7 +202,11 @@ export default function RoomPage() {
   };
 
   const handleOffer = async (offer: RTCSessionDescriptionInit) => {
-    const pc = createPeerConnection();
+    if (!peerConnectionRef.current) {
+      createPeerConnection();
+    }
+    
+    const pc = peerConnectionRef.current!;
     await pc.setRemoteDescription(new RTCSessionDescription(offer));
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
@@ -215,13 +223,21 @@ export default function RoomPage() {
 
   const handleAnswer = async (answer: RTCSessionDescriptionInit) => {
     if (peerConnectionRef.current) {
-      await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(answer));
+      try {
+        await peerConnectionRef.current.setRemoteDescription(new RTCSessionDescription(answer));
+      } catch (error) {
+        console.error("Error setting remote description:", error);
+      }
     }
   };
 
   const handleIceCandidate = async (candidate: RTCIceCandidateInit) => {
     if (peerConnectionRef.current) {
-      await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+      try {
+        await peerConnectionRef.current.addIceCandidate(new RTCIceCandidate(candidate));
+      } catch (error) {
+        console.error("Error adding ICE candidate:", error);
+      }
     }
   };
 
