@@ -367,18 +367,18 @@ export default function RoomPage() {
 
       {/* Video area */}
       <div className="flex-1 relative bg-black/95">
-        {remoteConnected ? (
-          // Remote video (main)
-          <video
-            ref={remoteVideoRef}
-            autoPlay
-            playsInline
-            className="w-full h-full object-contain"
-            data-testid="video-remote"
-          />
-        ) : (
-          // Waiting state
-          <div className="w-full h-full flex items-center justify-center">
+        {/* Remote video (always rendered) */}
+        <video
+          ref={remoteVideoRef}
+          autoPlay
+          playsInline
+          className="w-full h-full object-contain"
+          data-testid="video-remote"
+        />
+        
+        {/* Waiting state overlay */}
+        {!remoteConnected && (
+          <div className="absolute inset-0 w-full h-full flex items-center justify-center bg-black/95">
             <Card className="p-8 bg-card/80 backdrop-blur-sm">
               <div className="text-center space-y-4">
                 <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
